@@ -1,0 +1,560 @@
+<!--
+UI Prototype (static HTML) for:
+1) 生成フェーズ: アップロード→文字起こし進捗
+2) 公開フェーズ: DB保存済みの文字起こし一覧→選択→Google Docsへ反映
+-->
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Transcribe → Publish UI (Prototype)</title>
+  <style>
+    :root{ --bg:#f5f8ff; --panel:#ffffff; --panel2:#f0f4ff; --text:#1f2a44; --muted:#5b6b8c; --brand:#2f6bff; --ok:#1fbf75; --warn:#ffb703; --bad:#e63946; --line:rgba(47,107,255,.15); --shadow: 0 12px 32px rgba(47,107,255,.12); --radius:18px; --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, Arial; }
+    *{box-sizing:border-box}
+    body{ margin:0; font-family:var(--sans); background: radial-gradient(900px 600px at 10% 0%, rgba(47,107,255,.12), transparent 60%), radial-gradient(700px 500px at 90% 20%, rgba(47,107,255,.08), transparent 55%), var(--bg); color:var(--text); min-height:100vh; }
+    a{color:inherit}
+    .wrap{max-width:1100px; margin:0 auto; padding:28px 18px 60px}
+    header{ display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:18px; }
+    .brand{ display:flex; align-items:center; gap:12px; }
+    .logo{ width:42px; height:42px; border-radius:12px; background: linear-gradient(135deg, rgba(122,162,255,.95), rgba(87,211,154,.85)); box-shadow: var(--shadow); }
+    h1{font-size:18px; margin:0; letter-spacing:.2px}
+    .sub{font-size:12px; color:var(--muted)}
+    .nav{ display:flex; gap:10px; flex-wrap:wrap; background: #ffffff; border:1px solid var(--line); padding:8px; border-radius:999px; box-shadow: var(--shadow); }
+    .chip{ border:1px solid transparent; background:transparent; color:var(--muted); padding:8px 12px; border-radius:999px; cursor:pointer; font-weight:600; letter-spacing:.2px; transition:.15s ease; }
+    .chip[aria-selected="true"]{ background: rgba(122,162,255,.15); border-color: rgba(122,162,255,.45); color: var(--text); }
+    .chip:hover{color:var(--text)}
+    .grid{display:grid; grid-template-columns: 1.1fr .9fr; gap:14px; align-items:start}
+    @media (max-width: 980px){ .grid{grid-template-columns:1fr} }
+    .card{ background: linear-gradient(180deg, #ffffff, #f7f9ff); border:1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow:hidden; }
+    .card .hd{ padding:16px 16px 12px; border-bottom:1px solid var(--line); background: #f3f6ff; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+    .card .hd h2{margin:0; font-size:14px}
+    .card .hd .hint{font-size:12px; color:var(--muted); line-height:1.4}
+    .card .bd{padding:16px}
+    .btn{ appearance:none; border:1px solid var(--line); background: #ffffff; color:var(--text); padding:10px 12px; border-radius:14px; cursor:pointer; font-weight:700; transition:.15s ease; }
+    .btn:hover{transform: translateY(-1px); border-color: rgba(255,255,255,.22)}
+    .btn.primary{ border-color: var(--brand); background: rgba(47,107,255,.1); color: var(--brand); }
+    .btn.danger{ border-color: rgba(255,92,122,.5); background: rgba(255,92,122,.16); }
+    .btn:disabled{opacity:.55; cursor:not-allowed; transform:none}
+    .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    .stack{display:flex; flex-direction:column; gap:10px}
+    .input, textarea{ width:100%; border:1px solid var(--line); background: #ffffff; color: var(--text); border-radius: 14px; padding: 10px 12px; outline:none; }
+    textarea{min-height:110px; resize:vertical; font-family:var(--mono); font-size:12px; line-height:1.6}
+    .input::placeholder{color: rgba(170,179,214,.7)}
+    .sep{height:1px; background: var(--line); margin:14px 0}
+    .badge{ display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); font-size:12px; color: var(--muted); font-weight:800; }
+    .dot{width:8px; height:8px; border-radius:50%}
+    .dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)} .dot.neutral{background: rgba(170,179,214,.6)}
+    .list{display:flex; flex-direction:column; gap:10px}
+    .item{ border:1px solid var(--line); background: #ffffff; border-radius: 16px; padding: 12px; display:flex; gap:10px; align-items:flex-start; }
+    .item:hover{border-color: rgba(255,255,255,.18)}
+    .item .meta{flex:1}
+    .item .top{display:flex; align-items:center; justify-content:space-between; gap:10px}
+    .item .name{font-weight:900; font-size:13px}
+    .item .time{font-size:11px; color:var(--muted)}
+    .item .preview{margin-top:6px; font-size:12px; color: var(--text); line-height:1.55}
+    .item input[type="checkbox"]{margin-top:4px; transform:scale(1.15)}
+    .kv{display:grid; grid-template-columns: 120px 1fr; gap:8px 12px; font-size:12px; color:var(--muted)}
+    .kv b{color:var(--text)}
+    .modal-backdrop{ position:fixed; inset:0; background: rgba(0,0,0,.62); display:none; align-items:center; justify-content:center; padding:18px; z-index:50; }
+    .modal{ width:min(720px, 100%); background: #ffffff; border:1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); overflow:hidden; }
+    .modal .hd{padding:16px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between}
+    .modal .hd h3{margin:0; font-size:14px}
+    .modal .bd{padding:16px}
+    .modal .ft{padding:16px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap}
+    .notice{ padding:12px; border-radius:16px; border:1px solid rgba(47,107,255,.25); background: #f1f5ff; color: var(--text); font-size:12px; line-height:1.55; }
+    .footer{ margin-top:20px; color: rgba(170,179,214,.75); font-size:12px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    .hidden{display:none !important;}
+    .tbl{ width:100%; border-collapse:collapse; border:1px solid var(--line); border-radius:16px; overflow:hidden; background:#ffffff; }
+    .tbl thead th{ text-align:left; font-weight:800; font-size:12px; padding:10px 12px; background:#f3f6ff; border-bottom:1px solid var(--line); }
+    .tbl tbody td{ font-size:12px; padding:10px 12px; border-top:1px solid var(--line); vertical-align:top; }
+    .tbl tbody tr:nth-child(2n){ background:#f7f9ff; }
+    .preview-cell { min-width: 240px; cursor: pointer; position: relative; }
+    .preview-cell:hover { background: rgba(47,107,255,.1); }
+    #transcriptList { overflow-x: auto; }
+    .progress-container { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 999px; overflow: hidden; margin-top: 8px; display: none; }
+    .progress-bar { height: 100%; background: var(--brand); width: 0%; transition: width 0.3s ease; }
+    .progress-bar.striped { width: 100% !important; background-image: linear-gradient(45deg,rgba(255,255,255,.15) 25%,transparent 25%,transparent 50%,rgba(255,255,255,.15) 50%,rgba(255,255,255,.15) 75%,transparent 75%,transparent); background-size: 1rem 1rem; animation: progress-stripe 1s linear infinite; }
+    @keyframes progress-stripe { from { background-position: 1rem 0; } to { background-position: 0 0; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>文字起こし → Google Docs 公開</h1>
+          <div class="sub">生成フェーズ（DB確定） / 公開フェーズ（選択して反映）</div>
+        </div>
+      </div>
+      <nav class="nav" aria-label="main">
+        <button class="chip" id="tab-generate" aria-selected="true">① 生成</button>
+        <button class="chip" id="tab-library" aria-selected="false">② 一覧</button>
+        <button class="chip" id="tab-batches" aria-selected="false">③ 履歴</button>
+        {% if oauth_ready %}
+          <div class="chip" style="color:var(--ok); border-color:rgba(31,191,117,.3); pointer-events:none; cursor:default;"><span class="dot ok"></span>Google接続済</div>
+        {% else %}
+          <a href="/oauth/start" class="chip" style="color:var(--brand); border-color:var(--brand); text-decoration:none;">Googleログイン</a>
+        {% endif %}
+      </nav>
+    </header>
+
+    <section id="view-generate" class="grid">
+      <div class="card">
+        <div class="hd">
+          <div>
+            <h2>生成フェーズ</h2>
+            <div class="hint">音声/動画をアップロード → 1本ずつ文字起こし → Neon(DB)へ保存。ここではDocsへ投稿しません。</div>
+          </div>
+          <span class="badge"><span class="dot neutral"></span>DBに確定保存</span>
+        </div>
+        <div class="bd">
+          <div class="stack">
+            <div class="row">
+              <input class="input" type="file" id="fileInput" multiple accept="audio/*,video/*" />
+              <button class="btn primary" id="btnStart">文字起こし開始（API）</button>
+            </div>
+            <div class="row">
+              <label><div class="sub" style="margin-bottom:6px;">話者人数（任意）</div><input class="input" id="speakerCount" type="number" min="1" placeholder="例：2" /></label>
+            </div>
+
+            <div class="sep"></div>
+
+            <div class="row" style="justify-content:space-between;">
+              <div class="badge"><span class="dot neutral"></span>進捗</div>
+              <div class="sub" id="progressHint">未開始</div>
+            </div>
+
+            <div class="list" id="progressList"></div>
+
+            <div class="sep"></div>
+
+            <div class="notice">
+              <b>ポイント</b><br>
+              ・各ファイルの文字起こし結果は <b>1本ごとにDBへ保存（checkpoint）</b>します。<br>
+              ・途中停止しても、TRANSCRIBEDの結果は残り、次回は未処理のみ再開できます。
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="hd">
+          <div>
+            <h2>状態の考え方</h2>
+            <div class="hint">生成フェーズと公開フェーズを分けることで、トークン消費が無駄になりません。</div>
+          </div>
+        </div>
+        <div class="bd">
+          <div class="kv">
+            <div>生成フェーズ</div><div><b>TRANSCRIBED</b> まで進めてDBに確定</div>
+            <div>公開フェーズ</div><div>DBの結果を選んで <b>Google Docs</b> に反映</div>
+            <div>二重投稿防止</div><div><span style="font-family:var(--mono)">[ITEM_ID=...]</span> を入れて冪等に</div>
+            <div>タブ制約</div><div>タブはAPIで増やせないため <b>テンプレDocs（タブ10）</b> をコピーして使う</div>
+          </div>
+          <div class="sep"></div>
+          <button class="btn" id="jumpLibrary">② 一覧へ（公開フェーズ）</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-library" class="grid hidden">
+      <div class="card">
+        <div class="hd">
+          <div>
+            <h2>公開フェーズ（一覧）</h2>
+            <div class="hint">DBに保存された文字起こしを選択して、Google Docsへ反映します。</div>
+          </div>
+          <span class="badge"><span class="dot ok"></span>TRANSCRIBEDのみ選択</span>
+        </div>
+        <div class="bd">
+          <div class="row" style="justify-content:space-between;">
+            <div class="row">
+              <button class="btn" id="btnSelectAll">全部選択</button>
+              <button class="btn" id="btnClear">解除</button>
+              <button class="btn danger" id="btnDelete">削除</button>
+            </div>
+            <div class="row">
+              <span class="badge"><span class="dot neutral"></span>選択 <b id="selCount">0</b> 件</span>
+              <button class="btn primary" id="btnPublish" disabled>Google Docsに反映</button>
+            </div>
+          </div>
+          <div class="sep"></div>
+          <div id="transcriptList"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="hd">
+          <div>
+            <h2>公開設定</h2>
+            <div class="hint">テンプレDocsをコピーして、空きタブに順番に流し込みます。</div>
+          </div>
+        </div>
+        <div class="bd">
+          <div class="kv">
+            <div>方式</div><div><b>1本 = 1タブ</b></div>
+            <div>テンプレ</div><div>タブ10個（Tab01〜Tab10）</div>
+            <div>空き判定</div><div><span style="font-family:var(--mono)">[EMPTY]</span> が残っているタブ</div>
+            <div>冪等性</div><div><span style="font-family:var(--mono)">[ITEM_ID=&lt;uuid&gt;]</span> がある場合はスキップ</div>
+          </div>
+          <div class="sep"></div>
+          <div class="notice" id="tabCapacityNote">最大10本まで。11本以上はテンプレを増やすか分割。</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-batches" class="grid hidden">
+      <div class="card">
+        <div class="hd"><div><h2>公開履歴</h2><div class="hint">作成したGoogle Docsのリンクを管理します。</div></div></div>
+        <div class="bd"><div class="list" id="batchList"></div></div>
+      </div>
+      <div class="card">
+        <div class="hd"><div><h2>運用メモ</h2><div class="hint">同じDocに空きタブがあるか確認して追加投稿。</div></div></div>
+        <div class="bd"><div class="notice"><b>安全な基本運用</b><br>・1バッチ=テンプレDocをコピーして新規Docを作る<br>・10本/Docの上限を超えたら分割<br>・公開後の整形はDocs側で編集OK</div></div>
+      </div>
+    </section>
+
+    <div class="footer"><div>Prototype UI • Flask/Jinjaへ移植可能</div><div style="font-family:var(--mono)">v0.1</div></div>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-label="publish modal">
+    <div class="modal">
+      <div class="hd"><h3>Google Docs 出力設定</h3><button class="btn" id="btnCloseModal">閉じる</button></div>
+      <div class="bd">
+        <div class="stack">
+          <label><div class="sub" style="margin-bottom:6px;">タイトル</div><input class="input" id="docTitle" placeholder="例：2025-12-14 文字起こしまとめ" /></label>
+          <div class="notice" id="capacityWarn" style="display:none;"></div>
+          <div><div class="sub" style="margin-bottom:8px;">割り当てプレビュー</div><textarea id="assignmentPreview" readonly></textarea></div>
+          <div>
+            <div class="sub" style="margin-bottom:8px;">順番（ドラッグ または ボタンで変更）</div>
+            <div class="list" id="assignmentList"></div>
+          </div>
+        </div>
+      </div>
+      <div class="ft"><button class="btn" id="btnCancel">キャンセル</button><button class="btn primary" id="btnRunPublish">実行</button></div>
+    </div>
+  </div>
+
+  <script>
+    var APP_TEMPLATE_ID = "{{ template_document_id or '' }}";
+    var APP_FOLDER_ID = "{{ default_folder_id or '' }}";
+    async function fetchTranscripts(includeText){
+      const r = await fetch('/transcripts' + (includeText ? '?include_text=1' : ''));
+      try { const j = await r.json(); return j.items || []; } catch(e){ return []; }
+    }
+    async function showDetailModal(id){
+      const modal = document.getElementById('detailModal');
+      const title = document.getElementById('detailTitle');
+      const body = document.getElementById('detailBody');
+      if(!modal) return;
+      modal.style.display = 'flex';
+      title.textContent = '読み込み中...';
+      body.textContent = '';
+      try {
+        const r = await fetch('/api/transcripts/' + id);
+        if(r.ok){
+            const item = await r.json();
+            title.textContent = item.source_name || '詳細';
+            body.textContent = item.transcript_text || '（テキストなし）';
+        } else {
+            title.textContent = 'エラー';
+            body.textContent = 'データが見つかりませんでした';
+        }
+      } catch(e){
+        title.textContent = 'エラー';
+        body.textContent = '取得エラー';
+      }
+    }
+
+    function renderTranscriptList(){
+      fetchTranscripts(true).then(items => {
+        const box = document.querySelector('#transcriptList');
+        if (!box) return;
+        box.innerHTML = '';
+        const table = document.createElement('table');
+        table.className = 'tbl';
+        const thead = document.createElement('thead');
+        thead.innerHTML = '<tr><th>選択</th><th>名称</th><th>状態</th><th>作成日時</th><th>プレビュー</th></tr>';
+        table.appendChild(thead);
+        const tbody = document.createElement('tbody');
+        items.forEach(r => {
+          const disabled = r.status !== 'TRANSCRIBED';
+          const txt = (r.transcript_text || '');
+          const snippet = txt ? (txt.length > 120 ? txt.slice(0,120) + '...' : txt) : '(なし)';
+          const tr = document.createElement('tr');
+          
+          const tdCheck = document.createElement('td');
+          tdCheck.innerHTML = '<input type="checkbox" data-id="'+r.id+'" '+(disabled?'disabled':'')+' />';
+          tr.appendChild(tdCheck);
+          
+          const tdName = document.createElement('td');
+          tdName.style.fontWeight = '900';
+          tdName.textContent = r.source_name||'';
+          tr.appendChild(tdName);
+          
+          const tdStatus = document.createElement('td');
+          tdStatus.innerHTML = statusBadge(r.status);
+          tr.appendChild(tdStatus);
+          
+          const tdTime = document.createElement('td');
+          tdTime.textContent = String((r.created_at||'').replace('T',' ').split('.')[0]);
+          tr.appendChild(tdTime);
+          
+          const tdPreview = document.createElement('td');
+          // tdPreview.style.cursor = 'pointer'; // moved to tr
+          tdPreview.title = 'クリックして全文を表示';
+          tdPreview.textContent = snippet;
+          tdPreview.className = 'preview-cell';
+          // tdPreview.addEventListener('click', () => showDetailModal(r.id));
+          tr.appendChild(tdPreview);
+
+          // Row click handler
+          tr.style.cursor = 'pointer';
+          tr.title = 'クリックして詳細を表示';
+          tr.addEventListener('click', (e) => {
+            // Checkbox click should not trigger modal
+            if(e.target.tagName === 'INPUT' && e.target.type === 'checkbox') return;
+            // Also if click is inside the checkbox cell but not on input (e.g. padding), maybe we should check tdCheck contains target
+            if(tdCheck.contains(e.target) && e.target !== tdCheck) return; 
+
+            showDetailModal(r.id);
+          });
+
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        box.appendChild(table);
+        box.addEventListener('change', () => updateSelectionCount());
+      });
+    }
+    async function pollProgress(taskId, el){
+        return new Promise((resolve) => {
+            const timer = setInterval(async () => {
+                try {
+                    const r = await fetch('/api/progress/' + taskId);
+                    const j = await r.json();
+                    if(el){
+                        const badge = el.querySelector('.badge');
+                        const pv = el.querySelector('.preview');
+                        const barContainer = el.querySelector('.progress-container');
+                        const bar = el.querySelector('.progress-bar');
+                        if(j.status === 'processing'){
+                        if (j.message === 'Transcribing...' || (j.progress === 0 && j.message !== 'Initialized')) {
+                            badge.innerHTML = `<span class="dot warn"></span>解析中...`;
+                            if(barContainer && bar){
+                                barContainer.style.display = 'block';
+                                bar.classList.add('striped');
+                                bar.style.width = '100%';
+                            }
+                        } else {
+                            badge.innerHTML = `<span class="dot warn"></span>${j.progress}%`;
+                            if(barContainer && bar){
+                                barContainer.style.display = 'block';
+                                bar.classList.remove('striped');
+                                bar.style.width = j.progress + '%';
+                            }
+                        }
+                        if(j.message) pv.textContent = j.message;
+                    } else if(j.status === 'completed'){
+                            clearInterval(timer);
+                            badge.innerHTML = '<span class="dot ok"></span>DONE';
+                            if(j.result && j.result.content_hash) pv.textContent = 'Hash: ' + j.result.content_hash;
+                            if(barContainer) barContainer.style.display = 'none';
+                            resolve(true);
+                        } else if(j.status === 'failed'){
+                            clearInterval(timer);
+                            badge.innerHTML = '<span class="dot bad"></span>ERR';
+                            pv.textContent = j.error || 'Unknown error';
+                            if(barContainer) barContainer.style.display = 'none';
+                            resolve(false);
+                        }
+                    } else {
+                        if(j.status === 'completed' || j.status === 'failed') { clearInterval(timer); resolve(true); }
+                    }
+                } catch(e){ clearInterval(timer); resolve(false); }
+            }, 1000);
+        });
+    }
+
+    async function uploadSequential(files){
+      const list = document.getElementById('progressList');
+      let wakeLock = null;
+      try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
+      
+      for (let i=0; i<files.length; i++){
+        const f = files[i];
+        const el = (list && list.children && list.children[i]) ? list.children[i] : null;
+        if (el){ el.querySelector('.badge').innerHTML = '<span class="dot warn"></span>INIT...'; }
+        const fd = new FormData();
+        fd.append('file', f, f.name);
+        const scEl = document.getElementById('speakerCount');
+        const scVal = scEl ? parseInt(scEl.value) : NaN;
+        if (scEl && !isNaN(scVal) && scVal > 0) { fd.append('expected_speakers', String(scVal)); }
+        
+        try {
+          const res = await fetch('/api/transcribe', { method: 'POST', body: fd });
+          if (res.ok){
+            const j = await res.json();
+            if (j.task_id) {
+                await pollProgress(j.task_id, el);
+            } else {
+                if (el){ el.querySelector('.badge').innerHTML = '<span class="dot ok"></span>TRANSCRIBED'; }
+                const pv = el ? el.querySelector('.preview') : null;
+                if (pv){ pv.textContent = 'content_hash: ' + (j.content_hash || ''); }
+            }
+          } else {
+            if (el){ el.querySelector('.badge').innerHTML = '<span class="dot bad"></span>FAILED'; }
+          }
+        } catch(e){ if (el){ el.querySelector('.badge').innerHTML = '<span class="dot bad"></span>FAILED'; } }
+      }
+      if (wakeLock) { try{ wakeLock.release(); } catch(e){} }
+      renderTranscriptList();
+    }
+    const $ = (s) => document.querySelector(s);
+    function statusBadge(status){ const map={ TRANSCRIBED:{dot:"ok",label:"TRANSCRIBED"}, PROCESSING:{dot:"warn",label:"PROCESSING"}, FAILED:{dot:"bad",label:"FAILED"}, PENDING:{dot:"neutral",label:"PENDING"} }; const v=map[status]||map.PENDING; return `<span class="badge"><span class="dot ${v.dot}"></span>${v.label}</span>`; }
+    function renderBatchList(){
+      const box = $("#batchList");
+      if (!box) return;
+      box.innerHTML = '';
+      fetch('/batches').then(r=>r.json()).then(j=>{
+        const items = j.items || [];
+        items.forEach(b => {
+          const div = document.createElement('div');
+          div.className = 'item';
+          const when = (b.created_at||'').replace('T',' ').split('.')[0];
+          div.innerHTML = '<div class="meta">\n'
+            + '  <div class="top"><div class="name">'+(b.title||'(untitled)')+'</div><div class="row"><span class="badge"><span class="dot ok"></span>APPLIED '+String(b.applied_count||0)+'</span><div class="time">'+when+'</div></div></div>\n'
+            + '  <div class="preview"><a href="'+(b.document_url||'#')+'" target="_blank" rel="noopener">ドキュメントを開く</a></div>\n'
+            + '</div>';
+          box.appendChild(div);
+        });
+      }).catch(()=>{});
+    }
+    function updateSelectionCount(){ const checked=Array.from(document.querySelectorAll('#transcriptList input[type="checkbox"]')).filter(x=>x.checked); $("#selCount").textContent=String(checked.length); $("#btnPublish").disabled=checked.length===0; return checked.map(x=>x.dataset.id); }
+    function renderAssignmentList(ids){
+      const box = $("#assignmentList"); if (!box) return;
+      box.innerHTML = '';
+      if (!ids || !ids.length){
+        const div = document.createElement('div');
+        div.className = 'notice';
+        div.textContent = '選択した項目がありません。一覧でチェックを入れてください。';
+        box.appendChild(div);
+        return;
+      }
+      // まず選択IDだけで暫定行を描画
+      ids.forEach((id,i) => {
+        const div = document.createElement('div');
+        div.className = 'item';
+        div.setAttribute('data-id', id);
+        div.setAttribute('draggable', 'true');
+        div.innerHTML = '<div class="meta">\n'
+          + '  <div class="top"><div class="name">'+String(i+1).padStart(2,'0')+'. '+id+'</div><div class="row"><button class="btn" data-action="up">上へ</button><button class="btn" data-action="down">下へ</button></div></div>\n'
+          + '</div>';
+        box.appendChild(div);
+      });
+      Array.from(box.children).forEach(el => {
+        el.addEventListener('dragstart', function(e){ e.dataTransfer.setData('text/plain', this.dataset.id || ''); });
+        el.addEventListener('dragover', function(e){ e.preventDefault(); });
+        el.addEventListener('drop', function(e){ e.preventDefault(); const fromId = e.dataTransfer.getData('text/plain'); const toId = this.dataset.id; if (!fromId || !toId || fromId===toId) return; const box = this.parentElement; const fromEl = Array.from(box.children).find(x=>x.dataset.id===fromId); if (!fromEl) return; box.insertBefore(fromEl, this); renumberAssignment(); const order=getAssignmentOrder(); const ap = document.getElementById('assignmentPreview'); if (ap){ ap.value = order.map((id,i)=>`Tab${String(i+1).padStart(2,'0')}: ${id}`).join('\n'); } });
+      });
+      // 取得したメタ情報で名称を差し替え
+      fetchTranscripts(true).then(items => {
+        const map = {}; items.forEach(r => { map[r.id] = r; });
+        Array.from(box.children).forEach((el) => {
+          const id = el.dataset.id;
+          const it = map[id];
+          if (it){ const nm = el.querySelector('.name'); if (nm){ nm.textContent = nm.textContent.replace(/^(\d+\.\s*)(.*)$/,(m,p1)=> p1 + (it.source_name||id)); } }
+        });
+      }).catch(()=>{});
+    }
+    function getAssignmentOrder(){ const box = $("#assignmentList"); if (!box) return []; return Array.from(box.children).map(el=>el.dataset.id); }
+    function renumberAssignment(){ const box = $("#assignmentList"); if (!box) return; Array.from(box.children).forEach((el,idx)=>{ const nm=el.querySelector('.name'); if (nm){ nm.textContent = String(idx+1).padStart(2,'0')+'. ' + nm.textContent.replace(/^\d+\.\s*/, ''); } }); }
+    document.addEventListener('click', function(e){ const t=e.target; if (!(t instanceof HTMLElement)) return; const act=t.getAttribute('data-action'); if (!act) return; const row=t.closest('.item'); const box=row && row.parentElement; if (!row||!box) return; if (act==='up' && row.previousElementSibling){ box.insertBefore(row, row.previousElementSibling); } else if (act==='down' && row.nextElementSibling){ box.insertBefore(row.nextElementSibling, row); } renumberAssignment(); const order=getAssignmentOrder(); const ap = document.getElementById('assignmentPreview'); if (ap){ ap.value = order.map((id,i)=>`Tab${String(i+1).padStart(2,'0')}: ${id}`).join('\n'); } });
+    function openModal(){ $("#modalBackdrop").style.display="flex"; }
+    function closeModal(){ $("#modalBackdrop").style.display="none"; }
+    function setView(view){ const views={ generate:["#view-generate","#tab-generate"], library:["#view-library","#tab-library"], batches:["#view-batches","#tab-batches"] }; Object.keys(views).forEach(k=>{ const[sec,chip]=views[k]; $(sec).classList.toggle("hidden",k!==view); $(chip).setAttribute("aria-selected", k===view?"true":"false"); }); }
+    function renderProgress(files){ const list=$("#progressList"); list.innerHTML=""; files.forEach((f,i)=>{ const div=document.createElement("div"); div.className="item"; div.innerHTML=`<div class="meta"><div class="top"><div class="name">${String(i+1).padStart(2,'0')}. ${f.name}</div><div class="row"><span class="badge"><span class="dot neutral"></span>PENDING</span></div></div><div class="progress-container"><div class="progress-bar"></div></div><div class="preview" style="font-family:var(--mono)">content_hash: (計算待ち)</div></div>`; list.appendChild(div); }); }
+    document.addEventListener('DOMContentLoaded', function(){
+      $("#tab-generate").addEventListener('click', ()=>setView('generate'));
+      $("#tab-library").addEventListener('click', ()=>setView('library'));
+      $("#tab-batches").addEventListener('click', ()=>{ setView('batches'); renderBatchList(); });
+      $("#btnCancel").addEventListener('click', closeModal);
+      $("#btnCloseModal").addEventListener('click', closeModal);
+      const detailCloseBtn = document.getElementById('detailClose');
+      if(detailCloseBtn) detailCloseBtn.addEventListener('click', () => { document.getElementById('detailModal').style.display = 'none'; });
+      const detailModal = document.getElementById('detailModal');
+      if(detailModal) detailModal.addEventListener('click', (e) => {
+        if(e.target === detailModal) detailModal.style.display = 'none';
+      });
+      const btnStart = document.getElementById('btnStart');
+      if (btnStart){
+        btnStart.addEventListener('click', function(){
+          const input = document.getElementById('fileInput');
+          const files = Array.from((input && input.files) ? input.files : []);
+          if (!files.length) return;
+          renderProgress(files);
+          uploadSequential(files);
+        });
+      }
+      const btnSelectAll = document.getElementById('btnSelectAll');
+      const btnClear = document.getElementById('btnClear');
+      if (btnSelectAll){ btnSelectAll.addEventListener('click', function(){
+        document.querySelectorAll('#transcriptList input[type="checkbox"]').forEach(x => { if (!x.disabled) x.checked = true; });
+        updateSelectionCount();
+      }); }
+      if (btnClear){ btnClear.addEventListener('click', function(){
+        document.querySelectorAll('#transcriptList input[type="checkbox"]').forEach(x => { x.checked = false; });
+        updateSelectionCount();
+      }); }
+      const btnDelete = document.getElementById('btnDelete');
+      if (btnDelete){ btnDelete.addEventListener('click', async function(){
+        const selected = updateSelectionCount();
+        if (!selected.length) return;
+        if (!confirm(selected.length + '件の履歴を削除しますか？')) return;
+        try {
+          const res = await fetch('/api/delete_transcripts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ transcript_ids: selected }) });
+          if (res.ok){ renderTranscriptList(); updateSelectionCount(); }
+          else { const t = await res.text(); alert('削除エラー: ' + t); }
+        } catch(e){ alert('削除エラー'); }
+      }); }
+      const btnPublish = document.getElementById('btnPublish');
+      if (btnPublish){ btnPublish.addEventListener('click', function(){
+        const selected = updateSelectionCount();
+        openModal();
+        renderAssignmentList(selected);
+        const ap = document.getElementById('assignmentPreview');
+        if (ap){ ap.value = selected.map(function(id,i){ return 'Tab'+String(i+1).padStart(2,'0')+': '+id; }).join('\n'); }
+        const warn = document.getElementById('capacityWarn');
+        if (warn){ if (selected.length > 10){ warn.style.display='block'; warn.textContent='選択'+selected.length+'件、空きタブ上限10です'; } else { warn.style.display='none'; warn.textContent=''; } }
+      }); }
+      const btnRunPublish = document.getElementById('btnRunPublish');
+      if (btnRunPublish){ btnRunPublish.addEventListener('click', async function(){
+        const order = getAssignmentOrder();
+        const ids = (order && order.length) ? order : updateSelectionCount();
+        const titleEl = document.getElementById('docTitle');
+        const title = (titleEl && titleEl.value) ? titleEl.value : ('transcripts_'+Date.now());
+        const payload = { transcript_ids: ids, template_document_id: APP_TEMPLATE_ID, folder_id: APP_FOLDER_ID, title: title };
+        try {
+          const res = await fetch('/api/publish_to_docs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          if (res.ok){ const j = await res.json(); closeModal(); alert('Docsへ反映しました: ' + (j.document_url || '')); }
+          else {
+            let msg = '';
+            try { const j = await res.json(); msg = j.error || JSON.stringify(j); } catch(e){ msg = await res.text(); }
+            alert('エラー: ' + msg);
+          }
+        } catch(e){ alert('エラー'); }
+      }); }
+      renderTranscriptList();
+      renderBatchList();
+    });
+  </script>
+  <div class="modal-backdrop" id="detailModal">
+    <div class="modal">
+      <div class="hd"><h3 id="detailTitle">詳細</h3><button class="modal-close" id="detailClose" style="background:none;border:none;font-size:1.5rem;cursor:pointer;">&times;</button></div>
+      <div class="bd" id="detailBody" style="white-space: pre-wrap; max-height: 70vh; overflow-y: auto;"></div>
+    </div>
+  </div>
+</body>
+</html>

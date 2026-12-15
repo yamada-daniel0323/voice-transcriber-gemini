@@ -1,0 +1,15 @@
+.env
+.env.local
+secrets/
+.cache/
+uploads/
+outputs/
+__pycache__/
+*.pyc
+*.wav
+
+*.log
+*.csv
+.cache/
+*.json
+!package.json
